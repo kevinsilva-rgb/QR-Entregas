@@ -1,0 +1,7 @@
+#!/bin/sh
+# Segunda barrera: antes de subir revisa archivos e historial completo.
+python3 "$(git rev-parse --show-toplevel)/.githooks/revisar_secretos.py" --todo || {
+  echo ""
+  echo "PUSH BLOQUEADO: hay una posible llave o secreto en el repo o en su historial."
+  exit 1
+}

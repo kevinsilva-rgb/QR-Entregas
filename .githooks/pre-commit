@@ -1,0 +1,8 @@
+#!/bin/sh
+# Bloquea cualquier commit que traiga una llave, API key o token (ver .githooks/revisar_secretos.py).
+# Se activa una vez por clon:  git config core.hooksPath .githooks
+python3 "$(git rev-parse --show-toplevel)/.githooks/revisar_secretos.py" --staged || {
+  echo ""
+  echo "COMMIT BLOQUEADO: hay una posible llave o secreto en lo que vas a commitear."
+  exit 1
+}
