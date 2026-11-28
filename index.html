@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Registro de entrega</title>
+<meta name="robots" content="noindex">
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --tx:#1d2330; --mute:#5d6676; --line:#dde1e7; --ok:#137a3f; --err:#b3261e; --acc:#ff441f; --chip:#fff0ec; --hov:#f1f3f6; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#14171c; --card:#1e232b; --tx:#e9edf3; --mute:#a3acba; --line:#353c47; --ok:#5fd08e; --err:#ff8a80; --chip:#3a2621; --hov:#272d36; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--tx); font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:460px; margin:0 auto; padding:20px 16px 40px; }
+  .card { background:var(--card); border-radius:16px; padding:22px 18px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  h1 { font-size:20px; margin:0 0 2px; text-align:center; }
+  .sub { color:var(--mute); font-size:14px; margin:0 0 18px; text-align:center; }
+  .centro { text-align:center; }
+  .icono { font-size:44px; margin:8px 0 6px; }
+  .msg { font-size:17px; font-weight:600; margin:0 0 6px; }
+  .det { color:var(--mute); font-size:14px; margin:0; }
+  .ok .msg { color:var(--ok); } .err .msg { color:var(--err); }
+  .spin { width:40px; height:40px; margin:10px auto; border:4px solid rgba(127,127,127,.25); border-top-color:var(--acc); border-radius:50%; animation:g 1s linear infinite; }
+  @keyframes g { to { transform:rotate(360deg); } }
+  .campo { margin:0 0 18px; position:relative; }
+  label { display:block; font-weight:600; font-size:15px; margin:0 0 6px; }
+  input { width:100%; font:inherit; font-size:16px; padding:12px 12px; border:1px solid var(--line); border-radius:10px; background:var(--card); color:var(--tx); }
+  input:focus { outline:2px solid var(--acc); outline-offset:-1px; border-color:transparent; }
+  input:disabled { opacity:.5; }
+  .nota { color:var(--mute); font-size:13px; margin:6px 2px 0; }
+  .nota.verde { color:var(--ok); }
+  .lista { position:absolute; left:0; right:0; z-index:5; background:var(--card); border:1px solid var(--line); border-radius:10px; margin-top:4px; max-height:270px; overflow:auto; box-shadow:0 6px 18px rgba(0,0,0,.14); }
+  .lista[hidden] { display:none; }
+  .op { padding:11px 12px; border-bottom:1px solid var(--line); cursor:pointer; }
+  .op:last-child { border-bottom:0; }
+  .op:hover, .op.activa { background:var(--hov); }
+  .op .p { font-weight:600; }
+  .op .s { color:var(--mute); font-size:13px; }
+  .op.grupo { cursor:default; color:var(--mute); font-size:12px; font-weight:600; text-transform:uppercase; letter-spacing:.03em; padding:8px 12px; background:var(--bg); }
+  .op.libre .p { color:var(--acc); }
+  .vacio { padding:11px 12px; color:var(--mute); font-size:14px; }
+  .tienda { border:1px solid var(--line); border-radius:12px; padding:12px 14px; display:flex; align-items:center; gap:12px; }
+  .tienda .pin { font-size:26px; }
+  .tienda .nom { font-size:18px; font-weight:700; }
+  .tienda .dis { color:var(--mute); font-size:13px; }
+  .tienda.lejos { border-color:var(--err); }
+  .tienda.lejos .nom { color:var(--err); font-size:16px; }
+  .link { background:none; border:0; color:var(--acc); font:inherit; font-size:14px; font-weight:600; padding:8px 0 0; cursor:pointer; }
+  .link:disabled { color:var(--mute); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 8px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; background:var(--chip); border:1px solid var(--acc); color:var(--tx); border-radius:999px; padding:5px 6px 5px 12px; font-size:15px; font-weight:600; }
+  .chip button { border:0; background:transparent; color:var(--acc); font-size:18px; line-height:1; padding:0 6px; cursor:pointer; }
+  .boton { margin-top:6px; width:100%; padding:15px; border:0; border-radius:12px; background:var(--acc); color:#fff; font-size:16px; font-weight:700; cursor:pointer; }
+  .boton:disabled { opacity:.4; cursor:default; }
+  .error { color:var(--err); font-size:14px; margin:10px 2px 0; min-height:1em; }
+  .sub.prueba { color:#fff; background:#7a3cff; border-radius:8px; padding:6px 10px; font-weight:600; }
+  .pie { color:var(--mute); font-size:12px; text-align:center; margin-top:14px; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="card" id="card">
+    <h1>Registro de entrega</h1>
+    <p class="sub" id="punto"></p>
+
+    <div id="paso-gps" class="centro">
+      <div id="spin" class="spin"></div>
+      <div id="icono" class="icono" hidden></div>
+      <p id="gps-msg" class="msg">Obteniendo tu ubicación…</p>
+      <p id="gps-det" class="det">Si el navegador lo pide, toca <b>Permitir</b>.</p>
+      <button id="gps-btn" class="boton" hidden onclick="iniciar()">Intentar de nuevo</button>
+    </div>
+
+    <form id="form" hidden autocomplete="off">
+      <div class="campo">
+        <label>Tienda</label>
+        <div id="tienda-card" class="tienda">
+          <div class="pin" id="tienda-pin">📍</div>
+          <div><div class="nom" id="tienda-nom"></div><div class="dis" id="tienda-dis"></div></div>
+        </div>
+        <button type="button" id="btn-gps" class="link">↻ Actualizar ubicación</button>
+      </div>
+      <div class="campo">
+        <label for="prov">¿Quién eres? (proveedor)</label>
+        <input id="prov" placeholder="Empieza a escribir tu empresa" enterkeyhint="next" disabled>
+        <div id="lista-prov" class="lista" hidden></div>
+        <p id="nota-prov" class="nota"></p>
+      </div>
+      <div class="campo">
+        <label for="orden">Órdenes que entregas</label>
+        <div id="chips" class="chips"></div>
+        <input id="orden" placeholder="Número de orden SAP (4502…)" inputmode="numeric" enterkeyhint="done" disabled>
+        <div id="lista-orden" class="lista" hidden></div>
+        <p id="nota-orden" class="nota"></p>
+      </div>
+      <button id="btn-enviar" class="boton" type="submit" disabled>Registrar entrega</button>
+      <p id="error" class="error"></p>
+    </form>
+
+    <div id="listo" class="centro ok" hidden>
+      <div class="icono">✅</div>
+      <p class="msg">Entrega registrada</p>
+      <p id="listo-det" class="det"></p>
+    </div>
+  </div>
+  <p class="pie">v12 · web</p>
+</main>
+<script>window.API_URL = "https://script.google.com/macros/s/AKfycbz-KG-tow9JMNpZbx9R33cETNWTgi7Wx3L6F-6ENauY_DHgbR25BXYFoMIARg5pS5o/exec";</script>
+<script>
+  var PARAMS = new URLSearchParams(location.search);
+  var PUNTO = (PARAMS.get('p') || '').slice(0, 80);
+  var PRUEBA = (PARAMS.get('prueba') || '').slice(0, 80);
+  var ID = nuevoId();
+  var S = { lat: null, lon: null, acc: null, proveedores: [], tienda: '', ordTienda: [], etiq: {},
+            prov: '', ordenes: [], enviando: false };
+  var $ = function (id) { return document.getElementById(id); };
+
+  $('punto').textContent = PRUEBA ? '🧪 MODO PRUEBA · ubicación simulada en ' + PRUEBA : (PUNTO ? 'Punto: ' + PUNTO : 'Escanea, elige y registra');
+  if (PRUEBA) $('punto').className = 'sub prueba';
+
+  function nuevoId() {
+    try { return crypto.randomUUID(); } catch (e) { return Date.now().toString(16) + Math.random().toString(16).slice(2); }
+  }
+  /* Llamada al servidor con reintentos: con muchos proveedores a la vez Google rechaza las ejecuciones que pasan de su
+     límite (unas 30 simultáneas) o la red falla; se reintenta con espera creciente y aleatoria. El ID del registro es el
+     mismo en cada intento, así que el servidor no duplica. Los errores de validación no se reintentan. */
+  var DEFINITIVO = /No estás en una tienda|Elige|Escribe o elige|Modo prueba|Ubicación inválida|No hay tiendas/;
+  function llamar(fn, args, ok, ko, alReintentar, intento) {
+    intento = intento || 1;
+    function fallo(e) {
+      var m = (e && e.message) || String(e || '');
+      if (intento < 6 && !DEFINITIVO.test(m)) {
+        if (alReintentar) alReintentar(intento);
+        setTimeout(function () { llamar(fn, args, ok, ko, alReintentar, intento + 1); }, 1000 * intento + Math.random() * 2500);
+      } else { ko(e); }
+    }
+    /* Página publicada fuera de Apps Script (GitHub Pages): API JSON por fetch. Content-Type text/plain = sin preflight. */
+    if (window.API_URL) {
+      var cuerpo = fn === 'datos' ? { fn: 'datos', lat: args[0], lon: args[1], prueba: args[2] } : { fn: 'registrar', d: args[0] };
+      fetch(window.API_URL, { method: 'POST', body: JSON.stringify(cuerpo), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' })
+        .then(function (r) { return r.text(); })
+        .then(function (t) {
+          var j;
+          try { j = JSON.parse(t); } catch (x) { throw new Error('Servidor ocupado'); }
+          if (!j.ok) throw new Error(j.error || 'Error del servidor');
+          setTimeout(function () { ok(j.r); }, 0);
+        })
+        .catch(fallo);
+      return;
+    }
+    var r = google.script.run.withSuccessHandler(ok).withFailureHandler(fallo);
+    r[fn].apply(r, args);
+  }
+  function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
+
+  /* ---------- 1. Ubicación ---------- */
+  function gps(tipo, icono, msg, det, boton) {
+    $('paso-gps').className = 'centro ' + (tipo || '');
+    $('spin').hidden = tipo !== 'cargando';
+    $('icono').hidden = !icono; $('icono').textContent = icono || '';
+    $('gps-msg').textContent = msg; $('gps-det').innerHTML = det || '';
+    $('gps-btn').hidden = !boton;
+  }
+  function iniciar() {
+    if (PRUEBA) { S.acc = 0; $('btn-gps').hidden = true; conUbicacion(null); return; }
+    if (!navigator.geolocation) { gps('err', '⚠️', 'Este navegador no comparte ubicación', 'Abre el QR con Chrome o Safari.', false); return; }
+    gps('cargando', '', 'Obteniendo tu ubicación…', 'Si el navegador lo pide, toca <b>Permitir</b>.', false);
+    navigator.geolocation.getCurrentPosition(conUbicacion, falla, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  }
+  function falla(err) {
+    var det = 'Intenta de nuevo con buena señal, de preferencia cerca de la entrada.';
+    if (err.code === 1) det = 'Diste "No permitir". Activa la ubicación para este sitio en los ajustes del navegador y vuelve a intentar.';
+    if (err.code === 3) det = 'Tardó demasiado en encontrar tu ubicación. Revisa que el GPS esté encendido.';
+    gps('err', '📍', 'No se obtuvo la ubicación', det, true);
+  }
+  function conUbicacion(pos) {
+    if (pos) { S.lat = pos.coords.latitude; S.lon = pos.coords.longitude; S.acc = pos.coords.accuracy; }
+    if ($('form').hidden) gps('cargando', '', 'Buscando tu tienda…', PRUEBA ? 'Ubicación simulada' : 'Precisión ±' + Math.round(S.acc) + ' m', false);
+    llamar('datos', [S.lat, S.lon, PRUEBA], function (d) {
+        S.proveedores = d.proveedores || [];
+        if (d.prueba) { S.lat = d.lat; S.lon = d.lon; }
+        $('paso-gps').hidden = true; $('form').hidden = false;
+        $('btn-gps').disabled = false; $('btn-gps').textContent = '↻ Actualizar ubicación';
+        ponerTienda(d);
+      },
+      function (e) {
+        if (!$('form').hidden) { $('btn-gps').disabled = false; $('btn-gps').textContent = '↻ Actualizar ubicación'; $('error').textContent = (e && e.message) || 'No se pudo actualizar'; return; }
+        gps('err', '⚠️', 'No se pudo cargar la información', (e && e.message) || '', true);
+      },
+      function () { if ($('form').hidden) gps('cargando', '', 'Muchos proveedores a la vez…', 'Reintentando, no cierres esta página', false); });
+  }
+
+  function km(m) { return m >= 1000 ? (m / 1000).toFixed(1) + ' km' : m + ' m'; }
+
+  /* ---------- 2. Tienda: sale de la ubicación ---------- */
+  function ponerTienda(d) {
+    var antes = S.tienda;
+    $('error').textContent = '';
+    if (d.tienda) {
+      $('tienda-card').className = 'tienda'; $('tienda-pin').textContent = '📍';
+      $('tienda-nom').textContent = 'Tienda ' + d.tienda;
+      $('tienda-dis').textContent = d.prueba ? 'Simulada (modo prueba): se guarda marcada como PRUEBA' : 'Por tu ubicación: a ' + d.dist + ' m (precisión ±' + Math.round(S.acc) + ' m)';
+      S.tienda = d.tienda;
+      if (d.tienda !== antes) {
+        S.ordTienda = d.ordenes || [];
+        limpiarProv(); $('prov').disabled = false;
+        var n = provsTienda().length;
+        $('nota-prov').textContent = n ? n + ' proveedores con órdenes abiertas en esta tienda.' : 'Esta tienda no tiene órdenes abiertas: escribe tu empresa.';
+      }
+    } else {
+      $('tienda-card').className = 'tienda lejos'; $('tienda-pin').textContent = '⚠️';
+      $('tienda-nom').textContent = 'No estás en una tienda Rappi Turbo';
+      $('tienda-dis').textContent = d.masCercana ? 'La más cercana es ' + d.masCercana + ', a ' + km(d.dist) + '. Acércate a la tienda (o sal a la entrada) y actualiza tu ubicación.' : '';
+      S.tienda = ''; S.ordTienda = []; limpiarProv();
+    }
+    validar();
+  }
+
+  $('btn-gps').addEventListener('click', function () {
+    $('btn-gps').disabled = true; $('btn-gps').textContent = 'Buscando tu ubicación…';
+    navigator.geolocation.getCurrentPosition(conUbicacion, function (err) {
+      $('btn-gps').disabled = false; $('btn-gps').textContent = '↻ Actualizar ubicación';
+      $('error').textContent = err.code === 1 ? 'Activa la ubicación para este sitio en los ajustes del navegador.' : 'No se obtuvo la ubicación; intenta de nuevo.';
+    }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  });
+
+  /* ---------- Autocompletar genérico ---------- */
+  function combo(input, lista, opciones, alElegir) {
+    var activa = -1, items = [];
+    function pintar() {
+      items = opciones(input.value);
+      lista.innerHTML = ''; activa = -1;
+      if (!items.length) { lista.hidden = true; return; }
+      items.forEach(function (it, i) {
+        var el = document.createElement('div');
+        if (it.vacio) { el.className = 'vacio'; el.textContent = it.vacio; lista.appendChild(el); return; }
+        if (it.grupo) { el.className = 'op grupo'; el.textContent = it.grupo; lista.appendChild(el); return; }
+        el.className = 'op' + (it.libre ? ' libre' : '');
+        var p = document.createElement('div'); p.className = 'p'; p.textContent = it.label; el.appendChild(p);
+        if (it.sub) { var s = document.createElement('div'); s.className = 's'; s.textContent = it.sub; el.appendChild(s); }
+        el.addEventListener('mousedown', function (ev) { ev.preventDefault(); elegir(it); });
+        el.dataset.i = i;
+        lista.appendChild(el);
+      });
+      lista.hidden = false;
+    }
+    function elegir(it) { lista.hidden = true; alElegir(it); }
+    function mover(d) {
+      var ops = lista.querySelectorAll('.op:not(.grupo)'); if (!ops.length) return;
+      activa = (activa + d + ops.length) % ops.length;
+      ops.forEach(function (o, i) { o.classList.toggle('activa', i === activa); });
+      ops[activa].scrollIntoView({ block: 'nearest' });
+    }
+    input.addEventListener('input', pintar);
+    input.addEventListener('focus', pintar);
+    input.addEventListener('blur', function () { setTimeout(function () { lista.hidden = true; }, 120); });
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'ArrowDown') { ev.preventDefault(); mover(1); }
+      else if (ev.key === 'ArrowUp') { ev.preventDefault(); mover(-1); }
+      else if (ev.key === 'Enter') {
+        ev.preventDefault();
+        var ops = lista.querySelectorAll('.op:not(.grupo)');
+        var el = ops[activa >= 0 ? activa : 0];
+        if (!lista.hidden && el) elegir(items[Number(el.dataset.i)]);
+      } else if (ev.key === 'Escape') { lista.hidden = true; }
+    });
+    return { pintar: pintar };
+  }
+
+  /* ---------- 3. Proveedor ---------- */
+  function provsTienda() {
+    var c = {};
+    S.ordTienda.forEach(function (o) { c[o[1]] = (c[o[1]] || 0) + 1; });
+    return Object.keys(c).sort(function (a, b) { return a.localeCompare(b, 'es'); }).map(function (p) { return { nombre: p, n: c[p] }; });
+  }
+  combo($('prov'), $('lista-prov'), function (q) {
+    var n = norm(q), out = [], aqui = {};
+    provsTienda().forEach(function (p) {
+      aqui[p.nombre] = true;
+      if (!n || norm(p.nombre).indexOf(n) >= 0)
+        out.push({ label: p.nombre, sub: p.n + (p.n === 1 ? ' orden abierta' : ' órdenes abiertas') + ' en esta tienda', value: p.nombre });
+    });
+    if (n.length >= 2) {
+      var otros = S.proveedores.filter(function (p) { return !aqui[p] && norm(p).indexOf(n) >= 0; }).slice(0, 15);
+      if (otros.length) {
+        out.push({ grupo: 'Sin órdenes abiertas en esta tienda' });
+        otros.forEach(function (p) { out.push({ label: p, value: p }); });
+      }
+    }
+    var exacto = out.some(function (o) { return o.value && norm(o.value) === n; });
+    if (n && !exacto) out.push({ label: 'Usar «' + q.trim() + '»', sub: 'Mi empresa no aparece en la lista', value: q.trim(), libre: true });
+    if (!out.length) out.push({ vacio: 'Escribe el nombre de tu empresa' });
+    return out;
+  }, function (it) { elegirProv(it.value); });
+
+  $('prov').addEventListener('input', function () {
+    if (S.prov && $('prov').value !== S.prov) { S.prov = ''; limpiarOrdenes(); $('orden').disabled = true; }
+    validar();
+  });
+
+  function limpiarProv() { S.prov = ''; $('prov').value = ''; $('nota-prov').textContent = ''; $('prov').disabled = !S.tienda; $('lista-prov').hidden = true; limpiarOrdenes(); $('orden').disabled = true; }
+
+  function elegirProv(p) {
+    S.prov = p; $('prov').value = p; limpiarOrdenes();
+    $('orden').disabled = false;
+    var n = ordenesProv().length;
+    $('nota-orden').textContent = n ? 'Tienes ' + n + (n === 1 ? ' orden abierta' : ' órdenes abiertas') + ' en esta tienda. Escribe los últimos números de la orden SAP; puedes elegir varias.'
+      : 'No hay órdenes abiertas tuyas en esta tienda: escribe el número SAP completo (4502…).';
+    $('orden').focus();
+    validar();
+  }
+
+  /* ---------- 4. Órdenes (varias) ---------- */
+  function ordenesProv() { return S.ordTienda.filter(function (o) { return o[1] === S.prov; }); }
+  var estados = { CREATED: 'creada', SENT: 'enviada al proveedor', AT_STORE: 'en tienda' };
+  /* Los proveedores usan el número SAP (orden a cobro 4502…); el folio Turbo (3xxxxx) va de referencia.
+     Como casi todos los SAP empiezan igual (4502…), se busca el número en cualquier parte, por ejemplo los últimos dígitos. */
+  function etiqueta(o) { return o[4] ? String(o[4]) : 'Folio ' + o[0]; }
+  combo($('orden'), $('lista-orden'), function (q) {
+    var d = String(q || '').replace(/\D/g, '');
+    var r = ordenesProv().filter(function (o) {
+      return S.ordenes.indexOf(String(o[0])) < 0 && (!d || String(o[4] || '').indexOf(d) >= 0 || String(o[0]).indexOf(d) >= 0);
+    }).sort(function (a, b) {
+      var fa = d && String(a[4] || a[0]).slice(-d.length) === d ? 0 : 1, fb = d && String(b[4] || b[0]).slice(-d.length) === d ? 0 : 1;
+      return fa - fb;
+    }).map(function (o) {
+      return { label: etiqueta(o), value: String(o[0]),
+        sub: (o[4] ? 'Folio Turbo ' + o[0] : 'Sin número SAP todavía') + ' · esperada ' + fecha(o[3]) + ' · ' + (estados[o[2]] || o[2]) };
+    });
+    var existe = ordenesProv().some(function (o) { return String(o[0]) === d || String(o[4] || '') === d; });
+    if (d.length >= 6 && !existe && S.ordenes.indexOf(d) < 0) r.push({ label: 'Agregar ' + d, sub: 'No está en tus órdenes abiertas de esta tienda', value: d, libre: true });
+    if (!r.length) return d ? [{ vacio: 'Ninguna orden tuya tiene ' + d }] : [];
+    return r;
+  }, function (it) { S.etiq[it.value] = it.libre ? it.value : it.label; agregarOrden(it.value); });
+
+  function fecha(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] : (iso || 'sin fecha'); }
+
+  function agregarOrden(f) {
+    if (S.ordenes.indexOf(f) >= 0) return;
+    S.ordenes.push(f); $('orden').value = ''; pintarChips(); validar();
+    setTimeout(function () { $('orden').focus(); }, 0);
+  }
+  function quitarOrden(f) { S.ordenes = S.ordenes.filter(function (x) { return x !== f; }); pintarChips(); validar(); }
+  function limpiarOrdenes() { S.ordenes = []; $('orden').value = ''; $('nota-orden').textContent = ''; pintarChips(); }
+  function pintarChips() {
+    var c = $('chips'); c.innerHTML = '';
+    S.ordenes.forEach(function (f) {
+      var ch = document.createElement('span'); ch.className = 'chip'; ch.textContent = S.etiq[f] || f;
+      var b = document.createElement('button'); b.type = 'button'; b.setAttribute('aria-label', 'Quitar ' + (S.etiq[f] || f)); b.textContent = '×';
+      b.addEventListener('click', function () { quitarOrden(f); });
+      ch.appendChild(b); c.appendChild(ch);
+    });
+  }
+
+  /* ---------- 5. Enviar ---------- */
+  function validar() {
+    var ok = !!(S.tienda && S.prov && S.ordenes.length && !S.enviando);
+    $('btn-enviar').disabled = !ok;
+    $('btn-enviar').textContent = S.ordenes.length > 1 ? 'Registrar entrega (' + S.ordenes.length + ' órdenes)' : 'Registrar entrega';
+  }
+  function registrarEnvio(ev) {
+    if (ev) ev.preventDefault();
+    if (!S.tienda || !S.prov || !S.ordenes.length || S.enviando) return false;
+    S.enviando = true; validar(); $('error').textContent = '';
+    $('btn-enviar').textContent = 'Registrando…';
+    llamar('registrarEntrega', [{ lat: S.lat, lon: S.lon, acc: S.acc, punto: PUNTO, id: ID, ua: navigator.userAgent,
+        tienda: S.tienda, proveedor: S.prov, ordenes: S.ordenes, prueba: PRUEBA }], function (r) {
+        $('form').hidden = true; $('listo').hidden = false;
+        $('listo-det').innerHTML = '';
+        var t = document.createElement('div');
+        t.textContent = r.n + (r.n === 1 ? ' orden' : ' órdenes') + ' en Tienda ' + r.tienda + ' a las ' + r.hora + '.' + (r.prueba ? ' (Registro de PRUEBA)' : '');
+        var s = document.createElement('div'); s.textContent = 'Ya puedes cerrar esta página.';
+        $('listo-det').appendChild(t); $('listo-det').appendChild(s);
+      },
+      function (e) {
+        S.enviando = false; validar();
+        $('error').textContent = (e && e.message) || 'No se pudo registrar. Revisa tu señal e intenta de nuevo.';
+      },
+      function () { $('btn-enviar').textContent = 'Muchos registros a la vez, reintentando…'; });
+    return false;
+  }
+
+  $('form').addEventListener('submit', registrarEnvio);
+  iniciar();
+</script>
+</body>
+</html>
