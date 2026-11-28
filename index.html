@@ -122,14 +122,14 @@
     try { return crypto.randomUUID(); } catch (e) { return Date.now().toString(16) + Math.random().toString(16).slice(2); }
   }
   /* Llamada al servidor con reintentos: con muchos proveedores a la vez Google rechaza las ejecuciones que pasan de su
-     límite (unas 30 simultáneas) o la red falla; se reintenta con espera creciente y aleatoria. El ID del registro es el
+     límite de ejecuciones simultáneas por cuenta o la red falla; se reintenta (hasta 8) con espera creciente y aleatoria. El ID del registro es el
      mismo en cada intento, así que el servidor no duplica. Los errores de validación no se reintentan. */
   var DEFINITIVO = /No estás en una tienda|Elige|Escribe o elige|Modo prueba|Ubicación inválida|No hay tiendas/;
   function llamar(fn, args, ok, ko, alReintentar, intento) {
     intento = intento || 1;
     function fallo(e) {
       var m = (e && e.message) || String(e || '');
-      if (intento < 6 && !DEFINITIVO.test(m)) {
+      if (intento < 8 && !DEFINITIVO.test(m)) {
         if (alReintentar) alReintentar(intento);
         setTimeout(function () { llamar(fn, args, ok, ko, alReintentar, intento + 1); }, 1000 * intento + Math.random() * 2500);
       } else { ko(e); }
@@ -137,15 +137,18 @@
     /* Página publicada fuera de Apps Script (GitHub Pages): API JSON por fetch. Content-Type text/plain = sin preflight. */
     if (window.API_URL) {
       var cuerpo = fn === 'datos' ? { fn: 'datos', lat: args[0], lon: args[1], prueba: args[2] } : { fn: 'registrar', d: args[0] };
-      fetch(window.API_URL, { method: 'POST', body: JSON.stringify(cuerpo), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow' })
-        .then(function (r) { return r.text(); })
+      /* Tope de 25 s por intento: en la prueba de carga una petición quedó colgada 2 min en Google. */
+      var ctl = window.AbortController ? new AbortController() : null;
+      var tope = ctl ? setTimeout(function () { ctl.abort(); }, 25000) : null;
+      fetch(window.API_URL, { method: 'POST', body: JSON.stringify(cuerpo), headers: { 'Content-Type': 'text/plain;charset=utf-8' }, redirect: 'follow', signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { if (tope) clearTimeout(tope); return r.text(); })
         .then(function (t) {
           var j;
           try { j = JSON.parse(t); } catch (x) { throw new Error('Servidor ocupado'); }
           if (!j.ok) throw new Error(j.error || 'Error del servidor');
           setTimeout(function () { ok(j.r); }, 0);
         })
-        .catch(fallo);
+        .catch(function (e) { if (tope) clearTimeout(tope); fallo(e && e.name === 'AbortError' ? new Error('El servidor tardó demasiado') : e); });
       return;
     }
     var r = google.script.run.withSuccessHandler(ok).withFailureHandler(fallo);
