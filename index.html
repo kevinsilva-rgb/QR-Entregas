@@ -97,13 +97,21 @@
       <p id="error" class="error"></p>
     </form>
 
+    <div id="pendiente" class="centro" hidden>
+      <div class="icono">📦</div>
+      <p class="msg" id="pend-msg">Enviando tu entrega guardada…</p>
+      <p class="det" id="pend-det"></p>
+      <button id="pend-btn" class="boton" type="button" hidden>Reintentar ahora</button>
+    </div>
+
     <div id="listo" class="centro ok" hidden>
       <div class="icono">✅</div>
       <p class="msg">Entrega registrada</p>
       <p id="listo-det" class="det"></p>
+      <button id="btn-otra" class="boton" type="button" hidden>Registrar otra entrega</button>
     </div>
   </div>
-  <p class="pie">v12 · web</p>
+  <p class="pie">v13 · web</p>
 </main>
 <script>window.API_URL = "https://script.google.com/macros/s/AKfycbz-KG-tow9JMNpZbx9R33cETNWTgi7Wx3L6F-6ENauY_DHgbR25BXYFoMIARg5pS5o/exec";</script>
 <script>
@@ -124,14 +132,15 @@
   /* Llamada al servidor con reintentos: con muchos proveedores a la vez Google rechaza las ejecuciones que pasan de su
      límite de ejecuciones simultáneas por cuenta o la red falla; se reintenta (hasta 8) con espera creciente y aleatoria. El ID del registro es el
      mismo en cada intento, así que el servidor no duplica. Los errores de validación no se reintentan. */
-  var DEFINITIVO = /No estás en una tienda|Elige|Escribe o elige|Modo prueba|Ubicación inválida|No hay tiendas/;
+  var DEFINITIVO = /No estás en una tienda|Elige|Escribe o elige|Modo prueba|Ubicación inválida|No hay tiendas|Demasiados registros|Petición demasiado grande|Petición inválida|Función desconocida/;
+  var ESPERA = window.ESPERA_REINTENTO || 1000; /* ms base entre reintentos (las pruebas lo bajan) */
   function llamar(fn, args, ok, ko, alReintentar, intento) {
     intento = intento || 1;
     function fallo(e) {
       var m = (e && e.message) || String(e || '');
       if (intento < 8 && !DEFINITIVO.test(m)) {
         if (alReintentar) alReintentar(intento);
-        setTimeout(function () { llamar(fn, args, ok, ko, alReintentar, intento + 1); }, 1000 * intento + Math.random() * 2500);
+        setTimeout(function () { llamar(fn, args, ok, ko, alReintentar, intento + 1); }, ESPERA * intento + Math.random() * ESPERA * 2.5);
       } else { ko(e); }
     }
     /* Página publicada fuera de Apps Script (GitHub Pages): API JSON por fetch. Content-Type text/plain = sin preflight. */
@@ -361,30 +370,86 @@
     $('btn-enviar').disabled = !ok;
     $('btn-enviar').textContent = S.ordenes.length > 1 ? 'Registrar entrega (' + S.ordenes.length + ' órdenes)' : 'Registrar entrega';
   }
+  /* ---------- Entrega guardada en el celular ----------
+     Antes de enviar, la entrega se guarda en el celular (localStorage) con su ID. Si no hay señal y se agotan los
+     reintentos, sigue guardada: se reenvía sola al volver la señal, cada 30 s, o al reabrir la página. Mismo ID = el
+     servidor no la duplica. */
+  var CLAVE_PEND = 'qr-entrega-pendiente', relojReenvio = null, reenviando = false;
+  function leerPendiente() {
+    try { var x = JSON.parse(localStorage.getItem(CLAVE_PEND) || 'null'); return x && x.d && Date.now() - x.t < 48 * 3600000 ? x : null; }
+    catch (e) { return null; }
+  }
+  function guardarPendiente(d) { try { localStorage.setItem(CLAVE_PEND, JSON.stringify({ d: d, t: Date.now() })); return !!leerPendiente(); } catch (e) { return false; } }
+  function borrarPendiente() { try { localStorage.removeItem(CLAVE_PEND); } catch (e) { /* sin almacenamiento */ } }
+  function programarReenvio() { if (!relojReenvio) relojReenvio = setInterval(function () { enviarGuardada(); }, 30000); }
+  function pararReenvio() { if (relojReenvio) { clearInterval(relojReenvio); relojReenvio = null; } }
+  window.addEventListener('online', function () { enviarGuardada(); });
+
+  function pantalla(id) {
+    ['paso-gps', 'form', 'pendiente', 'listo'].forEach(function (x) { $(x).hidden = x !== id; });
+  }
+  function mostrarListo(r, guardada) {
+    pantalla('listo');
+    $('listo-det').innerHTML = '';
+    var t = document.createElement('div');
+    t.textContent = r.n + (r.n === 1 ? ' orden' : ' órdenes') + ' en Tienda ' + r.tienda + ' a las ' + r.hora + '.' + (r.prueba ? ' (Registro de PRUEBA)' : '');
+    var s = document.createElement('div');
+    s.textContent = guardada ? 'Era la entrega que quedó guardada en este celular sin señal.' : 'Ya puedes cerrar esta página.';
+    $('listo-det').appendChild(t); $('listo-det').appendChild(s);
+    $('btn-otra').hidden = !guardada;
+  }
+  function mostrarSinSenal(guardada) {
+    pantalla('pendiente');
+    $('pend-msg').textContent = guardada ? 'Sin conexión: tu entrega quedó guardada en este celular' : 'Sin conexión: no se pudo registrar';
+    $('pend-det').textContent = guardada
+      ? 'Se enviará sola en cuanto haya señal. Si cierras esta página, vuelve a abrir el QR y se enviará.'
+      : 'Revisa tu señal y toca Reintentar.';
+    $('pend-btn').hidden = false;
+  }
+  function enviarGuardada(alAbrir) {
+    var p = leerPendiente();
+    if (!p || reenviando) return;
+    reenviando = true;
+    if (alAbrir) { pantalla('pendiente'); $('pend-msg').textContent = 'Enviando tu entrega guardada…'; $('pend-det').textContent = ''; $('pend-btn').hidden = true; }
+    llamar('registrarEntrega', [p.d], function (r) {
+      reenviando = false; borrarPendiente(); pararReenvio(); mostrarListo(r, true);
+    }, function (e) {
+      reenviando = false;
+      var m = (e && e.message) || '';
+      if (DEFINITIVO.test(m)) { borrarPendiente(); pararReenvio(); pantalla('pendiente'); $('pend-msg').textContent = 'No se pudo registrar la entrega guardada'; $('pend-det').textContent = m; $('pend-btn').hidden = true; $('btn-otra').hidden = true; }
+      else { mostrarSinSenal(true); programarReenvio(); }
+    }, null);
+  }
+  $('pend-btn').addEventListener('click', function () {
+    if (leerPendiente()) { $('pend-btn').hidden = true; $('pend-msg').textContent = 'Reintentando…'; enviarGuardada(); }
+    else { S.enviando = false; pantalla('form'); registrarEnvio(); }
+  });
+  $('btn-otra').addEventListener('click', function () { location.reload(); });
+
   function registrarEnvio(ev) {
     if (ev) ev.preventDefault();
     if (!S.tienda || !S.prov || !S.ordenes.length || S.enviando) return false;
     S.enviando = true; validar(); $('error').textContent = '';
     $('btn-enviar').textContent = 'Registrando…';
-    llamar('registrarEntrega', [{ lat: S.lat, lon: S.lon, acc: S.acc, punto: PUNTO, id: ID, ua: navigator.userAgent,
-        tienda: S.tienda, proveedor: S.prov, ordenes: S.ordenes, prueba: PRUEBA }], function (r) {
-        $('form').hidden = true; $('listo').hidden = false;
-        $('listo-det').innerHTML = '';
-        var t = document.createElement('div');
-        t.textContent = r.n + (r.n === 1 ? ' orden' : ' órdenes') + ' en Tienda ' + r.tienda + ' a las ' + r.hora + '.' + (r.prueba ? ' (Registro de PRUEBA)' : '');
-        var s = document.createElement('div'); s.textContent = 'Ya puedes cerrar esta página.';
-        $('listo-det').appendChild(t); $('listo-det').appendChild(s);
+    var d = { lat: S.lat, lon: S.lon, acc: S.acc, punto: PUNTO, id: ID, ua: navigator.userAgent,
+      tienda: S.tienda, proveedor: S.prov, ordenes: S.ordenes, prueba: PRUEBA };
+    var guardada = guardarPendiente(d);
+    llamar('registrarEntrega', [d], function (r) {
+        borrarPendiente(); mostrarListo(r, false);
       },
       function (e) {
         S.enviando = false; validar();
-        $('error').textContent = (e && e.message) || 'No se pudo registrar. Revisa tu señal e intenta de nuevo.';
+        var m = (e && e.message) || '';
+        if (DEFINITIVO.test(m)) { borrarPendiente(); $('error').textContent = m; return; }
+        mostrarSinSenal(guardada);
+        if (guardada) programarReenvio();
       },
       function () { $('btn-enviar').textContent = 'Muchos registros a la vez, reintentando…'; });
     return false;
   }
 
   $('form').addEventListener('submit', registrarEnvio);
-  iniciar();
+  if (leerPendiente()) enviarGuardada(true); else iniciar();
 </script>
 </body>
 </html>
