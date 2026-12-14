@@ -111,7 +111,7 @@
       <button id="btn-otra" class="boton" type="button" hidden>Registrar otra entrega</button>
     </div>
   </div>
-  <p class="pie">v13 · web</p>
+  <p class="pie">v14 · web</p>
 </main>
 <script>window.API_URL = "https://script.google.com/macros/s/AKfycbz-KG-tow9JMNpZbx9R33cETNWTgi7Wx3L6F-6ENauY_DHgbR25BXYFoMIARg5pS5o/exec";</script>
 <script>
@@ -210,7 +210,7 @@
     $('error').textContent = '';
     if (d.tienda) {
       $('tienda-card').className = 'tienda'; $('tienda-pin').textContent = '📍';
-      $('tienda-nom').textContent = 'Tienda ' + d.tienda;
+      $('tienda-nom').textContent = d.etiqueta || ('Tienda ' + d.tienda);
       $('tienda-dis').textContent = d.prueba ? 'Simulada (modo prueba): se guarda marcada como PRUEBA' : 'Por tu ubicación: a ' + d.dist + ' m (precisión ±' + Math.round(S.acc) + ' m)';
       S.tienda = d.tienda;
       if (d.tienda !== antes) {
@@ -392,7 +392,7 @@
     pantalla('listo');
     $('listo-det').innerHTML = '';
     var t = document.createElement('div');
-    t.textContent = r.n + (r.n === 1 ? ' orden' : ' órdenes') + ' en Tienda ' + r.tienda + ' a las ' + r.hora + '.' + (r.prueba ? ' (Registro de PRUEBA)' : '');
+    t.textContent = r.n + (r.n === 1 ? ' orden' : ' órdenes') + ' en ' + (r.etiqueta || 'Tienda ' + r.tienda) + ' a las ' + r.hora + '.' + (r.prueba ? ' (Registro de PRUEBA)' : '');
     var s = document.createElement('div');
     s.textContent = guardada ? 'Era la entrega que quedó guardada en este celular sin señal.' : 'Ya puedes cerrar esta página.';
     $('listo-det').appendChild(t); $('listo-det').appendChild(s);
